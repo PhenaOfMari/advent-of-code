@@ -1,0 +1,9 @@
+[workspace]
+resolver = "3"
+members = [
+    "aoc-2024",
+    "aoc-2025",
+]
+
+[workspace.dependencies]
+regex = "1.13.2"
