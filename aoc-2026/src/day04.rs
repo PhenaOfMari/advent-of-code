@@ -1,4 +1,5 @@
 use std::fs;
+use std::ops::ControlFlow;
 
 #[test]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -7,10 +8,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let count: usize = input_file.lines().map(count_instructions).sum();
     println!("{count}");
 
-    let mega_code = input_file.lines().fold(String::new(), |mut acc, line| {
-        acc.push_str(line);
-        acc
-    });
+    let mega_code = input_file.replace("\n", "");
     println!("{}", count_instructions(&mega_code));
 
     Ok(())
@@ -19,19 +17,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 fn count_instructions(code: &str) -> usize {
     let len = code.len();
     let chars: Vec<_> = code.chars().collect();
-    'top: for sub_size in 1..len {
-        let num_slices = len / sub_size + if len % sub_size != 0 { 1 } else { 0 };
-        let mut merged = vec!['?'; sub_size];
-        for i in 0..num_slices {
-            for (j, c) in chars.iter().skip(i * sub_size).take(sub_size).enumerate() {
-                match (&merged[j], c) {
-                    (_, '?') => {},
-                    ('?', &c) => merged[j] = c,
-                    (m, c) => if m != c { continue 'top },
-                }
-            }
+    (1..len).try_for_each(|chunk_size| {
+        let result = chars.chunks(chunk_size).try_fold(vec!['?'; chunk_size], |acc, chunk| {
+            chunk.iter().enumerate().try_fold(acc, |mut acc, (i, c)| {
+                let merged = match (&acc[i], c) {
+                    (_, '?') => true,
+                    ('?', &c) => { acc[i] = c; true },
+                    (existing, c) => existing == c,
+                };
+                if merged { ControlFlow::Continue(acc) } else { ControlFlow::Break(()) }
+            })
+        });
+        match result {
+            ControlFlow::Continue(_) => ControlFlow::Break(chunk_size),
+            ControlFlow::Break(_) => ControlFlow::Continue(())
         }
-        return sub_size;
-    }
-    len
+    }).break_value().unwrap_or(len)
 }
